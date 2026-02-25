@@ -94,23 +94,42 @@ if (INSTANT_MESHES_DEV_MODE)
   add_definitions(-DDEV_MODE)
 endif()
 
+# 包含目录
+include_directories(${CMAKE_SOURCE_DIR}/native/im/include)
+include_directories(${CMAKE_SOURCE_DIR}/native/feildgen/include)
+
+
 add_library(InstantMeshesLib
-  im/include/common.h
-  im/include/aabb.h
-  im/include/meshio.h im/src/meshio.cpp
-  im/include/bvh.h im/src/bvh.cpp
-  im/include/smoothing.h im/src/smoothing.cpp
-  im/include/normal.h im/src/normal.cpp
-  im/include/dedge.h im/src/dedge.cpp
-  im/include/batch.h im/src/batch.cpp
-  im/include/subdivide.h im/src/subdivide.cpp
-  im/include/meshstats.h im/src/meshstats.cpp
-  im/include/hierarchy.h im/src/hierarchy.cpp
-  im/include/adjacency.h im/src/adjacency.cpp
-  im/include/serializer.h im/src/serializer.cpp
-  im/include/field.h im/src/field.cpp
-  im/include/extract.h im/src/extract.cpp
-  im/include/reorder.h im/src/reorder.cpp
-  im/include/cleanup.h im/src/cleanup.cpp)
+  im/src/meshio.cpp
+  im/src/bvh.cpp
+  im/src/smoothing.cpp
+  im/src/normal.cpp
+  im/src/dedge.cpp
+  im/src/batch.cpp
+  im/src/subdivide.cpp
+  im/src/meshstats.cpp
+  im/src/hierarchy.cpp
+  im/src/adjacency.cpp
+  im/src/serializer.cpp
+  im/src/field.cpp
+  im/src/extract.cpp
+  im/src/reorder.cpp
+  im/src/cleanup.cpp
+  fieldgen/src/Complex.cpp
+  fieldgen/src/DenseMatrix.cpp
+  fieldgen/src/Edge.cpp
+  fieldgen/src/Face.cpp
+  fieldgen/src/HalfEdge.cpp
+  fieldgen/src/KVecDir.cpp
+  fieldgen/src/LinearContext.cpp
+  fieldgen/src/Mesh.cpp
+  fieldgen/src/MeshIO.cpp
+  fieldgen/src/Quaternion.cpp
+  fieldgen/src/Real.cpp
+  fieldgen/src/SectionIntegrals.cpp
+  fieldgen/src/SparseMatrix.cpp
+  fieldgen/src/Vector.cpp
+  fieldgen/src/Vertex.cpp
+)
 
 target_include_directories(InstantMeshesLib PRIVATE im/include)
