@@ -12,6 +12,9 @@
 #include "normal.h"
 #include "subdivide.h"
 #include <memory>
+// fieldgen (DDG) headers for orientation computation
+#include "Mesh.h"
+#include "MeshIO_.h"
 
 namespace nb = nanobind;
 using namespace nb::literals;
@@ -166,17 +169,97 @@ remesh(nb::ndarray<Float, nb::ndim<2>, nb::device::cpu> verts,
   cout << "Preprocessing is done. (total time excluding file I/O: "
        << timeString(timer.reset()) << ")" << endl;
 
+  // Attempt to compute orientation field using fieldgen (DDG::Mesh).
+  bool fieldgen_ok = false;
+  try {
+    using namespace DDG;
+    MeshData data;
+    const MatrixXu &F = mRes.F();
+    const MatrixXf &V = mRes.V();
+    // positions
+    data.positions.reserve(V.cols());
+    for (int i = 0; i < (int)V.cols(); ++i) {
+      data.positions.emplace_back(Vector((double)V(0, i), (double)V(1, i), (double)V(2, i)));
+    }
+    // indices (faces)
+    data.indices.reserve(F.cols());
+    for (int c = 0; c < (int)F.cols(); ++c) {
+      std::vector<DDG::Index> face;
+      face.reserve(F.rows());
+      for (int r = 0; r < (int)F.rows(); ++r) {
+        // Index(position, texcoord, normal) -- texcoord/normal unused
+        face.emplace_back(DDG::Index((int)F(r, c), -2, -2));
+      }
+      data.indices.push_back(std::move(face));
+    }
+
+    DDG::Mesh mesh;
+    DDG::MeshIO::buildMesh(data, mesh);
+    
+    // if (mesh.read("./models/icosphere.obj") == 0) {
+    if (DDG::MeshIO::buildMesh(data, mesh) == 0) {
+
+      for( VertexIter vi = mesh.vertices.begin(); vi != mesh.vertices.end(); vi++ ){
+        // bends the he pointer (if needed) so as to point to the first
+        // boundary (exitant) edge when doing a CCW traversal; this
+        // makes boundary processing far easier
+        vi->EnforceBoundaryHalfEdgeConvention();
+      }
+
+      mesh.indexVertices();
+      mesh.updateGeometry();
+
+
+      mesh.InitKVecDirData();
+      mesh.clearSingularities();
+      // Add a tiny regularization term (lambda) to stabilize the linear
+      // system solved by CHOLMOD — a zero lambda can produce non-positive
+      // definite matrices on degenerate or noisy meshes.
+      const double curvature_lambda = 1e-8;
+      mesh.SmoothestCurvatureAlignment((unsigned int)rosy, 0.4, curvature_lambda, true);
+      // mesh.write("fieldgen_output.obj", rosy);
+      // Transfer orientation (kVec) into mRes.Q()
+      const int nV = (int)data.positions.size();
+      MatrixXf Q(3, nV);
+      Q.setZero();
+      for (VertexIter vi = mesh.vertices.begin(); vi != mesh.vertices.end(); vi++) {
+        int id = vi->id;
+        if (id < 0 || id >= nV) continue;
+        Vector kv = vi->kVec();
+        Q(0, id) = (float)kv.x;
+        Q(1, id) = (float)kv.y;
+        Q(2, id) = (float)kv.z;
+      }
+      // assign to hierarchy level 0
+      mRes.Q() = std::move(Q);
+      fieldgen_ok = true;
+    }
+  } catch (const std::exception &e) {
+    cout << "fieldgen orientation computation failed: " << e.what() << endl;
+    fieldgen_ok = false;
+  }
+
   Optimizer optimizer(mRes, false);
   optimizer.setRoSy(rosy);
   optimizer.setPoSy(posy);
   optimizer.setExtrinsic(extrinsic);
 
-  cout << "Optimizing orientation field .. ";
-  cout.flush();
-  optimizer.optimizeOrientations(-1);
-  optimizer.notify();
-  optimizer.wait();
-  cout << "done. (took " << timeString(timer.reset()) << ")" << endl;
+  if (!fieldgen_ok) {
+    cout << "Optimizing orientation field .. ";
+    cout.flush();
+    optimizer.optimizeOrientations(-1);
+    optimizer.notify();
+    optimizer.wait();
+    cout << "done. (took " << timeString(timer.reset()) << ")" << endl;
+  } else {
+    cout << "Orientation field set from fieldgen. (took " << timeString(timer.reset()) << ")" << endl;
+  }
+  // Propagate the updated solution (orientations) from fine to coarse levels
+  // so that coarser levels receive the updated per-vertex field before
+  // singularity computation and extraction.
+  if (mRes.levels() > 1) {
+    mRes.propagateSolution(rosy);
+  }
 
   std::map<uint32_t, uint32_t> sing;
   compute_orientation_singularities(mRes, sing, extrinsic, rosy);

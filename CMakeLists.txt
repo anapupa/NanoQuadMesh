@@ -69,6 +69,10 @@ include_directories(
   ${CMAKE_CURRENT_SOURCE_DIR}/native/ext/rply
   # Half precision type
   ${CMAKE_CURRENT_SOURCE_DIR}/native/ext/half
+
+  ${CMAKE_CURRENT_SOURCE_DIR}/native/fieldgen/include 
+  ${CMAKE_CURRENT_SOURCE_DIR}/native/fieldgen/src 
+  ${CMAKE_CURRENT_SOURCE_DIR}/native/im/include 
 )
 
 # Nanobind Module

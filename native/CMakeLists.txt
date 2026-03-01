@@ -88,15 +88,16 @@ include_directories(
   ${CMAKE_CURRENT_SOURCE_DIR}/ext/rply
   # Half precision type
   ${CMAKE_CURRENT_SOURCE_DIR}/ext/half
+  # fieldgen
+  ${CMAKE_CURRENT_SOURCE_DIR}/fieldgen/include 
+  ${CMAKE_CURRENT_SOURCE_DIR}/fieldgen/src 
+  ${CMAKE_CURRENT_SOURCE_DIR}/im/include 
 )
 
 if (INSTANT_MESHES_DEV_MODE)
   add_definitions(-DDEV_MODE)
 endif()
 
-# 包含目录
-include_directories(${CMAKE_SOURCE_DIR}/native/im/include)
-include_directories(${CMAKE_SOURCE_DIR}/native/feildgen/include)
 
 
 add_library(InstantMeshesLib
@@ -133,3 +134,29 @@ add_library(InstantMeshesLib
 )
 
 target_include_directories(InstantMeshesLib PRIVATE im/include)
+target_include_directories(InstantMeshesLib PRIVATE fieldgen/include fieldgen/src)
+
+# Find SuiteSparse (cholmod / umfpack / spqr) libraries used by fieldgen
+find_library(CHOLMOD_LIB cholmod HINTS ${CMAKE_PREFIX_PATH} /usr/local/lib /opt/homebrew/lib)
+find_library(UMFPACK_LIB umfpack HINTS ${CMAKE_PREFIX_PATH} /usr/local/lib /opt/homebrew/lib)
+find_library(SPQR_LIB spqr HINTS ${CMAKE_PREFIX_PATH} /usr/local/lib /opt/homebrew/lib)
+find_library(SUITESPARSECONFIG_LIB suitesparseconfig HINTS ${CMAKE_PREFIX_PATH} /usr/local/lib /opt/homebrew/lib)
+
+if (CHOLMOD_LIB)
+  message(STATUS "Found CHOLMOD: ${CHOLMOD_LIB}")
+else()
+  message(WARNING "CHOLMOD library not found. You may need to install SuiteSparse (cholmod, umfpack, spqr) and set CMAKE_PREFIX_PATH.")
+endif()
+
+if (UMFPACK_LIB)
+  message(STATUS "Found UMFPACK: ${UMFPACK_LIB}")
+endif()
+
+if (SPQR_LIB)
+  message(STATUS "Found SuiteSparseQR (spqr): ${SPQR_LIB}")
+endif()
+
+# Link SuiteSparse libs into InstantMeshesLib if found
+if(CHOLMOD_LIB OR UMFPACK_LIB OR SPQR_LIB OR SUITESPARSECONFIG_LIB)
+  target_link_libraries(InstantMeshesLib PRIVATE ${CHOLMOD_LIB} ${UMFPACK_LIB} ${SPQR_LIB} ${SUITESPARSECONFIG_LIB})
+endif()

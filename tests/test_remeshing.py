@@ -47,6 +47,8 @@ class TestRemeshing:
             align_to_boundaries=align_to_boundaries,
             smooth_iter=smooth_iter,
         )
+        print(f"Remeshed to {new_verts.shape[0]} vertices and {new_faces.shape[0]} faces.")
+        trimesh.Trimesh(vertices=new_verts, faces=new_faces).export("remeshed.obj") 
 
         assert new_verts.shape[-1] == 3
         if new_verts.shape[0] - 1 != new_faces.max():

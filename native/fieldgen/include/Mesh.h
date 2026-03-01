@@ -133,7 +133,7 @@ namespace DDG
 
     void clearSingularities( void );
 
-  protected:
+  public:
     std::string inputFilename;
 
     int nInteriorVertices;

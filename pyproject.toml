@@ -1,5 +1,5 @@
 [project]
-name = "PyNanoInstantMeshes"
+name = "PyNanoQuadMeshes"
 version = "0.0.3"
 description = "Python nano binding for instant meshes"
 readme = "README.md"
